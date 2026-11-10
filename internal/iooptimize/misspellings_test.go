@@ -103,10 +103,40 @@ func TestFlagMisspellings_Database(t *testing.T) {
 
 	require.NoError(t, saveMisspellingFlags(ctx, pool, names))
 	assert.Equal(t, []string{"Eriopvgodes imbecilla"}, flagged(t, pool))
+	assert.Equal(t, []string{"Eriopvgodes imbecill"}, flaggedStems(t, pool))
 
 	// A second run replaces flags of the first one.
 	require.NoError(t, saveMisspellingFlags(ctx, pool, nil))
 	assert.Empty(t, flagged(t, pool))
+	assert.Empty(t, flaggedStems(t, pool))
+
+	// A stem shared with an unflagged canonical stays visible.
+	shareStem(t, pool, "Eriopvgodes imbecill", "Eriopvgodes imbecillus")
+	require.NoError(t, saveMisspellingFlags(ctx, pool, names))
+	assert.Equal(t, []string{"Eriopvgodes imbecilla"}, flagged(t, pool))
+	assert.Empty(t, flaggedStems(t, pool))
+}
+
+// shareStem adds an unflagged canonical form to an existing stem.
+func shareStem(t *testing.T, pool *pgxpool.Pool, stem, canonical string) {
+	t.Helper()
+	ctx := context.Background()
+	const canonicalID = "00000000-0000-0000-0003-000000000000"
+	const stringID = "00000000-0000-0000-0004-000000000000"
+
+	_, err := pool.Exec(
+		ctx, "INSERT INTO canonicals (id, name) VALUES ($1, $2)",
+		canonicalID, canonical,
+	)
+	require.NoError(t, err)
+	_, err = pool.Exec(
+		ctx,
+		`INSERT INTO name_strings
+		   (id, name, cardinality, canonical_id, canonical_stem_id)
+		 SELECT $1, $2, 2, $3, id FROM canonical_stems WHERE name = $4`,
+		stringID, canonical, canonicalID, stem,
+	)
+	require.NoError(t, err)
 }
 
 func testDSN(database, searchPath string) string {
@@ -130,10 +160,23 @@ func testDSN(database, searchPath string) string {
 
 func flagged(t *testing.T, pool *pgxpool.Pool) []string {
 	t.Helper()
-	ctx := context.Background()
-	rows, err := pool.Query(
-		ctx, "SELECT name FROM canonicals WHERE maybe_misspelling",
+	return queryNames(
+		t, pool, "SELECT name FROM canonicals WHERE maybe_misspelling",
 	)
+}
+
+func flaggedStems(t *testing.T, pool *pgxpool.Pool) []string {
+	t.Helper()
+	return queryNames(
+		t, pool,
+		"SELECT name FROM canonical_stems WHERE all_canonicals_misspelled",
+	)
+}
+
+func queryNames(t *testing.T, pool *pgxpool.Pool, query string) []string {
+	t.Helper()
+	ctx := context.Background()
+	rows, err := pool.Query(ctx, query)
 	require.NoError(t, err)
 	defer rows.Close()
 

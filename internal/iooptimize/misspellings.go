@@ -271,6 +271,13 @@ UPDATE canonicals SET maybe_misspelling = false WHERE maybe_misspelling`)
 	}
 
 	_, err = tx.Exec(ctx, `
+UPDATE canonical_stems SET all_canonicals_misspelled = false
+WHERE all_canonicals_misspelled`)
+	if err != nil {
+		return misspellingError("reset stem flags", err)
+	}
+
+	_, err = tx.Exec(ctx, `
 CREATE TEMP TABLE misspelled_canonicals (id uuid NOT NULL) ON COMMIT DROP`)
 	if err != nil {
 		return misspellingError("create temporary table", err)
@@ -294,6 +301,25 @@ FROM misspelled_canonicals m
 WHERE c.id = m.id`)
 	if err != nil {
 		return misspellingError("set flags", err)
+	}
+
+	// A stem is flagged only if all its canonicals are flagged. A stem shared
+	// with an unflagged canonical has to stay visible for gnmatcher.
+	_, err = tx.Exec(ctx, `
+UPDATE canonical_stems cs SET all_canonicals_misspelled = true
+WHERE cs.id IN (
+  SELECT ns.canonical_stem_id
+  FROM name_strings ns
+  JOIN misspelled_canonicals m ON m.id = ns.canonical_id
+)
+AND NOT EXISTS (
+  SELECT 1
+  FROM name_strings ns
+  JOIN canonicals c ON c.id = ns.canonical_id
+  WHERE ns.canonical_stem_id = cs.id AND NOT c.maybe_misspelling
+)`)
+	if err != nil {
+		return misspellingError("set stem flags", err)
 	}
 
 	if err = tx.Commit(ctx); err != nil {

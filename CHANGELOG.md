@@ -7,6 +7,10 @@
   ION has and that gnmatcher would otherwise fuzzy-match to a name of a
   reliable source. Flagged pairs are saved to
   `~/.cache/gndb/misspellings.tsv`. Needs `gndb migrate`.
+- Add: `all_canonicals_misspelled` flag in `canonical_stems`, true when
+  all canonicals of the stem are flagged. gnmatcher reads it instead of
+  joining `name_strings` and `canonicals` on every start. Needs
+  `gndb migrate`.
 - Add: `abbr_genera` table built in the abbreviation step of
   `gndb optimize`. It has the size of every genus of `abbr_lookups`
   (distinct epithet stems) and its classification, one row per kingdom

@@ -160,6 +160,12 @@ type CanonicalStem struct {
 
 	// Stemmed canonical name-string
 	Name string `gorm:"type:text;not null"`
+
+	// AllCanonicalsMisspelled is true if all canonicals of the stem have the
+	// MaybeMisspelling flag. It lets gnmatcher load visible stems without
+	// joining name_strings and canonicals on every start.
+	// gndb optimize recomputes the flag on every run.
+	AllCanonicalsMisspelled bool `gorm:"not null;default:false"`
 }
 
 // NameStringIndex is a name-strings relations to datasets.
