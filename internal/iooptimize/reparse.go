@@ -139,17 +139,9 @@ func workerReparse(
 
 		parsed := prs.ParseName(r.name)
 
-		// Skip if both old and new are unparsed and not virus
-		if parsed.ParseQuality+r.parseQuality == 0 &&
-			!parsed.Virus {
-			continue
-		}
-
 		// Handle unparsed names
 		if !parsed.Parsed {
-			virusChanged := parsed.Virus != r.virus.Bool ||
-				(parsed.Virus && !r.virus.Valid)
-			if !virusChanged {
+			if unparsedIsSame(r, parsed) {
 				continue
 			}
 
@@ -256,6 +248,29 @@ func workerReparse(
 	}
 
 	return nil
+}
+
+// unparsedIsSame checks if a name the parser rejects is already
+// stored as unparsed. A name imported with an older gnparser can
+// still have canonical IDs. They have to be cleared, otherwise the
+// name stays in the verification view and breaks consumers that
+// expect every name with a canonical to be parsable.
+func unparsedIsSame(r reparsed, parsed parsed.Parsed) bool {
+	if r.canonicalID.Valid || r.canonicalFullID.Valid ||
+		r.canonicalStemID.Valid {
+		return false
+	}
+
+	if r.parseQuality != parsed.ParseQuality {
+		return false
+	}
+
+	if (parsed.Virus != r.virus.Bool) ||
+		(parsed.Virus && !r.virus.Valid) {
+		return false
+	}
+
+	return true
 }
 
 // parsedIsSame checks if parsing result unchanged.
