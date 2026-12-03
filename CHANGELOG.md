@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add: AviList, the Global Avian Checklist, with ID 217.
 - Add: `maybe_misspelling` flag in `canonicals`, computed by a new step
   of `gndb optimize` (step 4 of 8). It marks multi-word names that only
   ION has and that gnmatcher would otherwise fuzzy-match to a name of a

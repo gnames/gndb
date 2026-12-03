@@ -1127,3 +1127,14 @@ data_sources:
     has_classification: true
     outlink_url:     "https://www.mammaldiversity.org/taxon/{}"
     outlink_id_column: "taxon.col__alternative_id"
+
+  # AviList
+  - id: 217
+    parent: http://opendata.globalnames.org/sfga/
+    title: "AviList: The Global Avian Checklist"
+    title_short: "AviList"
+    home_url: "https://www.avilist.org"
+    is_curated: true
+    has_classification: true
+    outlink_url:     "{}"
+    outlink_id_column: "name.col__link"
