@@ -149,6 +149,10 @@ func findMisspellings(
 	if err != nil {
 		return nil, err
 	}
+	if reliable.trie == nil {
+		slog.Info("Database has no reliable names, nothing to flag")
+		return nil, nil
+	}
 
 	var res []misspelling
 	for _, name := range ionNames {
@@ -166,6 +170,9 @@ func findMisspellings(
 func (r *reliableNames) match(name ionName) (string, bool) {
 	// A shared stem gives reliable names already, nothing is blocked.
 	if _, ok := r.canonicals[name.stem]; ok {
+		return "", false
+	}
+	if r.trie == nil {
 		return "", false
 	}
 
@@ -235,9 +242,15 @@ func loadReliableNames(
 	return newReliableNames(canonicals)
 }
 
+// newReliableNames leaves the trie nil when there are no reliable names:
+// the trie cannot be built from an empty list. A database can have ION
+// without any reliable source.
 func newReliableNames(
 	canonicals map[string][]string,
 ) (*reliableNames, error) {
+	if len(canonicals) == 0 {
+		return &reliableNames{canonicals: canonicals}, nil
+	}
 	stems := make([]string, 0, len(canonicals))
 	for stem := range canonicals {
 		stems = append(stems, stem)

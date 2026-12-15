@@ -115,6 +115,42 @@ func TestFlagMisspellings_Database(t *testing.T) {
 	require.NoError(t, saveMisspellingFlags(ctx, pool, names))
 	assert.Equal(t, []string{"Eriopvgodes imbecilla"}, flagged(t, pool))
 	assert.Empty(t, flaggedStems(t, pool))
+
+	// ION without reliable sources flags nothing and does not fail.
+	_, err = pool.Exec(ctx,
+		`DELETE FROM name_string_indices nsi
+		 USING data_sources ds
+		 WHERE ds.id = nsi.data_source_id
+		   AND (ds.is_curated OR ds.id IN (11, 12, 13, 206))`)
+	require.NoError(t, err)
+	names, err = findMisspellings(ctx, pool)
+	require.NoError(t, err)
+	assert.Empty(t, names)
+
+	// A database without ION flags nothing and clears old flags.
+	_, err = pool.Exec(ctx,
+		"DELETE FROM name_string_indices WHERE data_source_id = $1",
+		ionDataSourceID)
+	require.NoError(t, err)
+	names, err = findMisspellings(ctx, pool)
+	require.NoError(t, err)
+	assert.Empty(t, names)
+	require.NoError(t, saveMisspellingFlags(ctx, pool, names))
+	assert.Empty(t, flagged(t, pool))
+	assert.Empty(t, flaggedStems(t, pool))
+}
+
+func TestReliableNamesEmpty(t *testing.T) {
+	// The trie cannot be built from an empty list, it panics.
+	reliable, err := newReliableNames(map[string][]string{})
+	require.NoError(t, err)
+	assert.Nil(t, reliable.trie)
+
+	match, ok := reliable.match(ionName{
+		canonical: "Eriopvgodes imbecilla", stem: "Eriopvgodes imbecill",
+	})
+	assert.False(t, ok)
+	assert.Empty(t, match)
 }
 
 // shareStem adds an unflagged canonical form to an existing stem.
