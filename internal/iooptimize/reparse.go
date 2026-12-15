@@ -165,8 +165,16 @@ func workerReparse(
 			parsed.Canonical.Simple,
 		).String()
 
+		// Handle canonical stem
+		var canonicalStemID string
+		if parsed.Canonical.Stemmed != "" {
+			canonicalStemID = gnuuid.New(
+				parsed.Canonical.Stemmed,
+			).String()
+		}
+
 		// Check if same as before
-		if parsedIsSame(r, parsed, canonicalID) {
+		if parsedIsSame(r, parsed, canonicalID, canonicalStemID) {
 			continue
 		}
 
@@ -179,14 +187,6 @@ func workerReparse(
 			).String()
 		} else {
 			canonicalFull = ""
-		}
-
-		// Handle canonical stem
-		var canonicalStemID string
-		if parsed.Canonical.Stemmed != "" {
-			canonicalStemID = gnuuid.New(
-				parsed.Canonical.Stemmed,
-			).String()
 		}
 
 		// Extract year
@@ -273,13 +273,22 @@ func unparsedIsSame(r reparsed, parsed parsed.Parsed) bool {
 	return true
 }
 
-// parsedIsSame checks if parsing result unchanged.
+// parsedIsSame checks if parsing result unchanged. The stem is
+// compared too: a name can keep its canonical form while a newer
+// gnparser gives it a stem it did not have before (for example,
+// hybrid formulae). Without the check such names never get a stem,
+// and gnmatcher cannot find them.
 func parsedIsSame(
 	r reparsed,
 	parsed parsed.Parsed,
 	canonicalID string,
+	canonicalStemID string,
 ) bool {
 	if r.canonicalID.String != canonicalID {
+		return false
+	}
+
+	if r.canonicalStemID.String != canonicalStemID {
 		return false
 	}
 

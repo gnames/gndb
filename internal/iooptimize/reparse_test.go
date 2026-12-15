@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gnames/gnparser"
+	"github.com/gnames/gnuuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -102,6 +103,58 @@ func TestWorkerReparse_UnparsedNames(t *testing.T) {
 			assert.False(t, res[0].canonicalFullID.Valid)
 			assert.False(t, res[0].canonicalStemID.Valid)
 			assert.Zero(t, res[0].parseQuality)
+		})
+	}
+}
+
+func TestWorkerReparse_ParsedStems(t *testing.T) {
+	const formula = "Equisetum arvense × fluviatile"
+
+	prs := gnparser.New(gnparser.NewConfig())
+	p := prs.ParseName(formula)
+	require.True(t, p.Parsed)
+	require.NotEmpty(t, p.Canonical.Stemmed)
+
+	canonicalID := sql.NullString{
+		String: gnuuid.New(p.Canonical.Simple).String(), Valid: true,
+	}
+	stemID := sql.NullString{
+		String: gnuuid.New(p.Canonical.Stemmed).String(), Valid: true,
+	}
+	staleStemID := sql.NullString{
+		String: "0b7a2f0e-5a0c-5d6f-9b43-1f1f6a3d7c11", Valid: true,
+	}
+	notVirus := sql.NullBool{Valid: true}
+
+	tests := []struct {
+		msg    string
+		stemID sql.NullString
+		saved  bool
+	}{
+		{"missing stem is added", sql.NullString{}, true},
+		{"stale stem is replaced", staleStemID, true},
+		{"current stem is skipped", stemID, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.msg, func(t *testing.T) {
+			input := reparsed{
+				nameStringID:    "name-string-id",
+				name:            formula,
+				canonicalID:     canonicalID,
+				canonicalStemID: tt.stemID,
+				surrogate:       notVirus,
+				virus:           notVirus,
+			}
+			res := runWorkerReparse(t, input)
+			if !tt.saved {
+				assert.Empty(t, res)
+				return
+			}
+			require.Len(t, res, 1)
+			assert.Equal(t, canonicalID, res[0].canonicalID)
+			assert.Equal(t, stemID, res[0].canonicalStemID)
+			assert.Equal(t, p.Canonical.Stemmed, res[0].canonicalStem)
 		})
 	}
 }
